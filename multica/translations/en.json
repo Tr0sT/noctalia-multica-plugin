@@ -62,6 +62,7 @@
   "message.thinking": "Thinking",
   "message.reasoning": "Reasoning",
   "message.error": "Error",
+  "transcript-purged": "Run log cleared in Multica.",
   "restricted-task": "Restricted task",
   "restricted-task-hint": "Details are hidden by project access rules."
 }

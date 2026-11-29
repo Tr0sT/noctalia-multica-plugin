@@ -179,6 +179,35 @@ class RestrictedTaskTests(unittest.TestCase):
         self.assertEqual("Worker", agents[0]["name"])
 
 
+class TranscriptPurgeTests(unittest.TestCase):
+    def test_snapshot_projects_purge_marker_without_actor_or_output(self):
+        task = {"id": "run", "agent_id": "agent", "runtime_id": "local",
+                "status": "completed", "trigger_summary": "Visible title",
+                "transcript_purged_at": "2026-11-29T01:00:00Z",
+                "transcript_purged_by": "private-actor", "result": {"output": "deleted-text"}}
+        def get(path, workspace=None):
+            self.assertEqual("ws", workspace)
+            if path == "/api/agents":
+                return [{"id": "agent", "runtime_id": "local"}]
+            if path == "/api/agent-task-snapshot":
+                return [task]
+            self.fail("Unexpected API read")
+
+        client = SimpleNamespace(app="https://example.invalid", name="", get=get)
+        ws = {"id": "ws"}
+        for marker in ("2026-11-29T01:00:00Z", None, ""):
+            task["transcript_purged_at"] = marker
+            tasks, _ = bridge.workspace_snapshot(client, ws, {"runtimes": ["local"]})
+            self.assertEqual(bool(marker), tasks[0]["transcript_purged"])
+            self.assertEqual("Visible title", tasks[0]["title"])
+            self.assertEqual("completed", tasks[0]["status"])
+            self.assertNotIn("private-actor", json.dumps(tasks))
+            self.assertNotIn("deleted-text", json.dumps(tasks))
+        del task["transcript_purged_at"]
+        tasks, _ = bridge.workspace_snapshot(client, ws, {"runtimes": ["local"]})
+        self.assertFalse(tasks[0]["transcript_purged"])
+
+
 class HealthTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

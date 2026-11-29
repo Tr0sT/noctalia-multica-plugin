@@ -86,7 +86,7 @@ local function controlDaemon(name, action, allowActive)
 end
 
 local function openTask(task)
-  if task.restricted then render(); return end
+  if task.restricted or task.transcript_purged then render(); return end
   selected = task
   messages = {}
   nextSeq = nil
@@ -101,7 +101,7 @@ local function openTask(task)
 end
 
 loadLogs = function(mode)
-  if not opened or not selected or busy then return end
+  if not opened or not selected or selected.transcript_purged or busy then return end
   if mode == "older" then followLive = false end
   if nextSeq == nil then mode = "initial" end
   busy = true
@@ -148,7 +148,7 @@ local function taskCard(task)
   local title = task.restricted and tr("restricted-task") or ((task.identifier ~= "" and task.identifier .. " · " or "") .. task.title)
   return ui.column({ key = task.key, gap = 5, padding = 12, radius = 10,
     fill = "surface_container", border = running and "primary" or "outline_variant", borderWidth = 1,
-    onClick = not task.restricted and function() openTask(task) end or nil,
+    onClick = not task.restricted and not task.transcript_purged and function() openTask(task) end or nil,
   }, {
     ui.row({ gap = 8, align = "center" }, {
       ui.glyph({ name = running and "player-play" or (task.status == "failed" and "alert-circle" or "robot"), size = 17,
@@ -158,6 +158,7 @@ local function taskCard(task)
     }),
     label(task.agent .. " · " .. task.workspace .. " · " .. profileName(task.profile), "on_surface_variant", 11),
     task.restricted and label(tr("restricted-task-hint"), "on_surface_variant", 11) or ui.row({}, {}),
+    not task.restricted and task.transcript_purged and label(tr("transcript-purged"), "on_surface_variant", 11) or ui.row({}, {}),
     (task.completed_at_local or "") ~= "" and label(task.completed_at_local, "on_surface_variant", 11) or ui.row({}, {}),
     task.detail_error ~= "" and label(task.detail_error, "error", 11) or ui.row({}, {}),
   })
@@ -341,9 +342,9 @@ noctalia.state.watch("snapshot", function(data)
       if matchingTask then break end
     end
     if matchingTask then
-      if matchingTask.restricted then
-        -- An open transcript can become private after the last snapshot.
-        -- Revoke it immediately and invalidate any in-flight log callback.
+      if matchingTask.restricted or matchingTask.transcript_purged then
+        -- Access can be revoked or a finished transcript cleared on the server.
+        -- Drop cached text and invalidate any in-flight log callback.
         generation = generation + 1
         selected = nil
         messages = {}
