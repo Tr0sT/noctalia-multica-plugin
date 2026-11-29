@@ -250,6 +250,7 @@ def task_summary(client, workspace, task, agent):
         "workspace_id": ws_id, "workspace": workspace.get("name") or slug,
         "agent": agent.get("name") or task["agent_id"], "agent_id": task["agent_id"],
         "title": title, "identifier": identifier, "status": task["status"], "restricted": restricted,
+        "transcript_purged": isinstance(task.get("transcript_purged_at"), str) and bool(task["transcript_purged_at"]),
         "priority": task.get("priority") or 0, "created_at": task.get("created_at") or "",
         "started_at": task.get("started_at") or "", "completed_at": task.get("completed_at") or "",
         "completed_at_local": local_timestamp(task.get("completed_at"), include_date=True),

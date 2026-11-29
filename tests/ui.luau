@@ -187,6 +187,35 @@ check(#pending == 0, "access revocation stops live transcript polling")
 env.onClose()
 snapshot.active = previousActive
 
+-- A server-side purge invalidates already displayed history and delayed requests.
+local finished = task("purged", "completed")
+snapshot.recent = { finished }
+env.onOpen()
+-- showRecent remains expanded from the earlier history test.
+key("purged").props.onClick()
+reply({ messages = { message(80, "text", "DELETED TRANSCRIPT") }, has_more = true })
+check(text("DELETED TRANSCRIPT") ~= nil, "finished transcript is initially visible")
+pressText("older")
+local purgeRequest = table.remove(pending, 1)
+local purged = task("purged", "completed")
+purged.transcript_purged = true
+snapshot.recent = { purged }
+host.state.set("snapshot", snapshot)
+check(text("DELETED TRANSCRIPT") == nil and text("transcript-purged") ~= nil,
+  "purge clears visible history even when live following is paused")
+check(text("M-1 · Task purged") ~= nil and key("purged").props.onClick == nil,
+  "purged run keeps its readable metadata but cannot open the transcript")
+purgeRequest.callback({ messages = { message(79, "text", "LATE DELETED TEXT") }, has_more = false }, nil)
+check(text("LATE DELETED TEXT") == nil, "late history response cannot restore purged text")
+now = now + 4000
+env.update()
+check(#pending == 0, "purge stops transcript polling")
+env.onClose()
+env.onOpen("purged")
+check(text("transcript-purged") ~= nil and #pending == 0, "purged deep link stays on overview")
+env.onClose()
+snapshot.recent = {}
+
 -- Lifecycle controls act on exactly one profile and retain the last known state until refreshed.
 local primary = snapshot.profiles[1]
 local nord = { name = "nord", device = "pc", status = "stopped", running = 0, active = 0,
